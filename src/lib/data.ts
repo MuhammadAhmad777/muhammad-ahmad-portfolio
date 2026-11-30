@@ -216,7 +216,7 @@ export const experiences: Experience[] = [
     company: "Careonix",
     role: "Full Stack AI Engineer",
     duration: "January 2026 - Present",
-    location: "Lahore, Pakistan",
+    location: "Gainesville, Virginia, United States, Pakistan",
     current: true,
     description:
       "I build healthcare AI products at Careonix: voice agents, RAG tools, and the cloud stack behind them. Most of my work sits where clinical workflows meet production web systems.",

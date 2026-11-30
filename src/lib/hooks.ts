@@ -19,6 +19,27 @@ function getServerSnapshot() {
   return false;
 }
 
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+function subscribeReducedMotion(callback: () => void) {
+  const mq = window.matchMedia(REDUCED_MOTION_QUERY);
+  mq.addEventListener("change", callback);
+  return () => mq.removeEventListener("change", callback);
+}
+
+function getReducedMotionSnapshot() {
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+/** True when the user prefers reduced motion (always false on the server). */
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getServerSnapshot
+  );
+}
+
 /**
  * Bidirectional scroll visibility via IntersectionObserver.
  * Becomes true when the element enters the viewport and false when it leaves,
@@ -34,24 +55,14 @@ export function useScrollReveal(
     getClientSnapshot,
     getServerSnapshot
   );
-  const [visible, setVisible] = useState(instant);
+  const prefersReduced = usePrefersReducedMotion();
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!isHydrated || instant) {
-      if (instant) setVisible(true);
-      return;
-    }
+    if (!isHydrated || instant || prefersReduced) return;
 
     const el = ref.current;
     if (!el) return;
-
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReduced) {
-      setVisible(true);
-      return;
-    }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
@@ -66,10 +77,10 @@ export function useScrollReveal(
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [isHydrated, ref, threshold, instant]);
+  }, [isHydrated, ref, threshold, instant, prefersReduced]);
 
   // SSR / first paint: show content to avoid blank flash; then observe.
-  return !isHydrated || visible;
+  return !isHydrated || instant || prefersReduced || visible;
 }
 
 /** Alias — same bidirectional behavior as useScrollReveal. */
@@ -86,21 +97,11 @@ export function useCountUp(
   active: boolean,
   duration = 1600
 ): number {
+  const prefersReduced = usePrefersReducedMotion();
   const [value, setValue] = useState(0);
 
   useEffect(() => {
-    if (!active) {
-      setValue(0);
-      return;
-    }
-
-    const prefersReduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (prefersReduced) {
-      setValue(target);
-      return;
-    }
+    if (!active || prefersReduced) return;
 
     let start: number | null = null;
     let frame: number;
@@ -114,8 +115,14 @@ export function useCountUp(
     };
 
     frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [target, active, duration]);
+    return () => {
+      cancelAnimationFrame(frame);
+      // Reset so the count replays from zero next time it becomes active.
+      setValue(0);
+    };
+  }, [target, active, duration, prefersReduced]);
 
+  if (!active) return 0;
+  if (prefersReduced) return target;
   return value;
 }
