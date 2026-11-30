@@ -125,62 +125,62 @@ function useTimelineProgress(
 ) {
   const [progress, setProgress] = useState({ top: 0, height: 0, trackTop: 0, trackHeight: 0 });
 
-  const updateProgress = useCallback(() => {
-    const timeline = timelineRef.current;
-    const nodes = nodeRefs.current;
-    if (!timeline || !nodes.length) return;
-
-    const timelineRect = timeline.getBoundingClientRect();
-    const firstNode = nodes[0];
-    const lastNode = nodes[nodes.length - 1];
-
-    if (!firstNode || !lastNode) return;
-
-    const firstCenter =
-      firstNode.getBoundingClientRect().top +
-      firstNode.getBoundingClientRect().height / 2 -
-      timelineRect.top;
-    const lastCenter =
-      lastNode.getBoundingClientRect().top +
-      lastNode.getBoundingClientRect().height / 2 -
-      timelineRect.top;
-
-    const activeIndices = Object.entries(activeMap)
-      .filter(([, visible]) => visible)
-      .map(([index]) => Number(index));
-
-    const maxActive =
-      activeIndices.length > 0 ? Math.max(...activeIndices) : -1;
-
-    let fillHeight = 0;
-    if (maxActive >= 0) {
-      const targetNode = nodes[maxActive];
-      if (targetNode) {
-        const targetCenter =
-          targetNode.getBoundingClientRect().top +
-          targetNode.getBoundingClientRect().height / 2 -
-          timelineRect.top;
-        fillHeight = Math.max(0, targetCenter - firstCenter);
-      }
-    }
-
-    setProgress({
-      top: firstCenter,
-      height: fillHeight,
-      trackTop: firstCenter,
-      trackHeight: Math.max(0, lastCenter - firstCenter),
-    });
-  }, [timelineRef, nodeRefs, activeMap]);
-
   useEffect(() => {
-    updateProgress();
+    const updateProgress = () => {
+      const timeline = timelineRef.current;
+      const nodes = nodeRefs.current;
+      if (!timeline || !nodes.length) return;
+
+      const timelineRect = timeline.getBoundingClientRect();
+      const firstNode = nodes[0];
+      const lastNode = nodes[nodes.length - 1];
+
+      if (!firstNode || !lastNode) return;
+
+      const firstCenter =
+        firstNode.getBoundingClientRect().top +
+        firstNode.getBoundingClientRect().height / 2 -
+        timelineRect.top;
+      const lastCenter =
+        lastNode.getBoundingClientRect().top +
+        lastNode.getBoundingClientRect().height / 2 -
+        timelineRect.top;
+
+      const activeIndices = Object.entries(activeMap)
+        .filter(([, visible]) => visible)
+        .map(([index]) => Number(index));
+
+      const maxActive =
+        activeIndices.length > 0 ? Math.max(...activeIndices) : -1;
+
+      let fillHeight = 0;
+      if (maxActive >= 0) {
+        const targetNode = nodes[maxActive];
+        if (targetNode) {
+          const targetCenter =
+            targetNode.getBoundingClientRect().top +
+            targetNode.getBoundingClientRect().height / 2 -
+            timelineRect.top;
+          fillHeight = Math.max(0, targetCenter - firstCenter);
+        }
+      }
+
+      setProgress({
+        top: firstCenter,
+        height: fillHeight,
+        trackTop: firstCenter,
+        trackHeight: Math.max(0, lastCenter - firstCenter),
+      });
+    };
+
+    // Measure on the next frame (after layout) and whenever the window resizes.
     const frame = requestAnimationFrame(updateProgress);
     window.addEventListener("resize", updateProgress);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", updateProgress);
     };
-  }, [updateProgress]);
+  }, [timelineRef, nodeRefs, activeMap]);
 
   return progress;
 }
